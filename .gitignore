@@ -1,0 +1,6 @@
+*.pcap
+*.apk
+*.ini
+sslkeylog_*.txt
+commandlinetools-linux-latest.zip
+mitmproxy-11.0.2-linux-x86_64.tar.gz

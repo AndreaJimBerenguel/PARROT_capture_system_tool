@@ -1,0 +1,24 @@
+services:
+  mitmproxy:
+    container_name: traffic_capture
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - MITMPROXY_LOCAL_PATH=${MITMPROXY_LOCAL_PATH:-}
+        - ANDROID_SDK_LOCAL_PATH=${ANDROID_SDK_LOCAL_PATH:-}
+        - ENABLE_MITM=${ENABLE_MITM:-no}
+        - AVD_API_LEVEL=${AVD_API_LEVEL:-35}
+    privileged: true
+    network_mode: "host"
+    environment:
+      - DISPLAY=${DISPLAY}
+      - SSLKEYLOGFILE=/output/sslkeylog.txt
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - ./output:/output  # Capture traffic to host directory
+    devices:
+      - "/dev/kvm:/dev/kvm"
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
