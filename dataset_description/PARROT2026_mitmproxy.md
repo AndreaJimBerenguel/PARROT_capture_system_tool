@@ -57,10 +57,10 @@ Version of each installed app (`versionName` and `versionCode`, from the `_app-i
 
 | # | Package | versionName | versionCode | SHA-256 (base APK) |
 |---|---|---|---|---|
-| 1 | app.sachnoi ‡ | 9.19 | 20992019 | `56eb698e29fb0987c6a72890aaa96056c9340945268e015f412ffca5f549e725` |
-| 2 | bbc.mobile.news.ww ‡ | 2026.11.0 | 10007114 | `b296b0f5b389dc79a847af1b8c2d7728ff2085a54ae6f78ee28837c85a33a325` |
-| 3 | com.azarlive.android ‡ | 7.16.0 | 3050 | `cb15c694fb30322b972d3b8857411c8ec5392e89659c8e2902996f298848a53f` |
-| 4 | com.chess | 4.10.33-googleplay | 280151 | `0f025c7864713781025493355e8e8ea492eed44fa5f4aea57cd07dd47559aecb` ⚠️ |
+| 1 | app.sachnoi | 9.19 | 20992019 | `56eb698e29fb0987c6a72890aaa96056c9340945268e015f412ffca5f549e725` |
+| 2 | bbc.mobile.news.ww | 2026.11.0 | 10007114 | `b296b0f5b389dc79a847af1b8c2d7728ff2085a54ae6f78ee28837c85a33a325` |
+| 3 | com.azarlive.android | 7.16.0 | 3050 | `cb15c694fb30322b972d3b8857411c8ec5392e89659c8e2902996f298848a53f` |
+| 4 | com.chess | 4.10.33-googleplay | 280151 | not available |
 | 5 | com.chotot.vn | 5.58.0 | 1055800 | `f048b524f751f85699999badcf5c13652bb8ab0d924ed45a9e3e7dd8fbae0b5f` |
 | 6 | com.cnn.mobile.android.phone | 26.24.0 | 20579381 | `90e2b7b6b37831db461911afc88c4e5f7cb715661d3676c104689d93704f1152` |
 | 7 | com.dts.freefireth | 1.132.1 | 2019121229 | `92459b5399e84c61cb10bae5af82d297bd1933a0017b61f07918f62a668b26ab` |
@@ -110,6 +110,3 @@ Version of each installed app (`versionName` and `versionCode`, from the `_app-i
 | 51 | vn.tuoitre.app | 5.0.20 | 2026032421 | `2074063a8be5d91f8f456bd6bccdc64b16558aad6036ab3ba0f2531457feeb00` |
 | 52 | vn.vtv.vtvgo | 12.12.04 | 260942 | `6c1cc42a842b62e193ad433895215d0728dd9a2b4a37aae6097a92a99d0407d6` |
 | 53 | wsj.reader_sp | 15.14.0.44975 | 710044975 | `e876cc37d5f658d7d67b88fc06fecad12df70cf24e3fcca3e9cea083750cbb26` |
-
-‡ No `_app-info.txt` (captured before PARROT wrote it); version read from the saved APK, downloaded right before the capture.
-⚠️ The hash is that of the APK downloaded again on 2026-12-10 (versionName 4.10.36, versionCode 280171); the APK of the captured version 4.10.33 was not kept, so its hash is not available.
