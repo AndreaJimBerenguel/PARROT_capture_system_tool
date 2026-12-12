@@ -9,16 +9,29 @@ services:
         - ANDROID_SDK_LOCAL_PATH=${ANDROID_SDK_LOCAL_PATH:-}
         - ENABLE_MITM=${ENABLE_MITM:-no}
         - AVD_API_LEVEL=${AVD_API_LEVEL:-35}
+        - APKEEP_VERSION=${APKEEP_VERSION:-1.1.0}
+        - UBUNTU_MIRROR=${UBUNTU_MIRROR:-}  # e.g. http://es.archive.ubuntu.com/ubuntu/ if archive.ubuntu.com is unreachable
+        - EMULATOR_BUILD=${EMULATOR_BUILD:-13823996}  # emulator 36.1.9; "latest" = newest from sdkmanager
     privileged: true
-    network_mode: "host"
+    # Bridge network (Docker's default): the container has its own network
+    # interface, so tcpdump only records the traffic of the AVD (and of mitmproxy
+    # on its behalf), not the traffic of the host computer.
+    ports:
+      - "127.0.0.1:8081:8081"  # mitmweb UI at http://127.0.0.1:8081 (ENABLE_MITM=yes)
+    ipc: host  # share memory with the host X server so the emulator window can render
     environment:
       - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1  # fallback: avoid X shared memory if it is still unavailable
+      - EMULATOR_GPU=${EMULATOR_GPU:-swiftshader_indirect}  # emulator -gpu mode (host, swiftshader_indirect, ...)
       - SSLKEYLOGFILE=/output/sslkeylog.txt
+      - MITM_CA_STORE=${MITM_CA_STORE:-system}  # where the mitmproxy CA goes: system (automatic) or user (manual, as in PARROT2025_mitmproxy)
+      - EMULATOR_DNS=${EMULATOR_DNS:-}  # optional, e.g. 8.8.8.8 or 1.1.1.1,9.9.9.9; empty = use the network's DNS
+      - ENABLE_MITM  # runtime override without rebuilding (ENABLE_MITM=no docker compose up -d); unset = value baked into the image
     volumes:
       - /tmp/.X11-unix:/tmp/.X11-unix
       - ./output:/output  # Capture traffic to host directory
+      - /run/systemd/resolve:/run/host-resolve:ro  # host's upstream DNS servers (used when EMULATOR_DNS is empty)
     devices:
       - "/dev/kvm:/dev/kvm"
-    dns:
-      - 8.8.8.8
-      - 8.8.4.4
+    # No fixed "dns:" here: Docker gives the container the host's upstream
+    # resolvers, so it works on networks (e.g. eduroam) that block 8.8.8.8:53.

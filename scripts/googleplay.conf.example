@@ -1,0 +1,25 @@
+# Google Play credentials used by apkeep to download apps.
+# Copy this file to googleplay.conf and fill in your values:
+#   cp scripts/googleplay.conf.example scripts/googleplay.conf && chmod 600 scripts/googleplay.conf
+# googleplay.conf is git-ignored. NEVER commit it.
+#
+# Use a dedicated/throwaway Google account, not your personal one.
+
+[google]
+email = someone@gmail.com
+
+# Long-lived AAS token (recommended). See README "Installing apps from Google Play"
+# for how to obtain it with apkeep.
+aas_token = aas_et/REPLACE_ME
+
+# OR, instead of aas_token, an AUTH token (e.g. from a token dispenser):
+# auth_token = ya29.REPLACE_ME
+
+# ---- Optional settings (read by installation_and_traffic_capture.sh) ----
+# Device profile apkeep presents to Google Play (default: px_9a).
+# List: https://github.com/EFForg/rs-google-play/blob/master/gpapi/device.properties
+# device = px_9a
+# Locale (default: en_US)
+# locale = en_US
+# Set to yes to accept the Google Play Terms of Service on first login.
+# accept_tos = no

@@ -36,9 +36,15 @@ The docker-compose deploys only one container with a ubuntu image where the AVD 
 * AVD_API_LEVEL: Android API level for the emulator (default: 35 for Android 15)
 * MITMPROXY_LOCAL_PATH: Path to the local mitmproxy binary archive
 * ANDROID_SDK_LOCAL_PATH: Path to the local Android SDK command line tools
+* MITM_CA_STORE: where the mitmproxy CA certificate is installed when `ENABLE_MITM=yes`: `system` (default, automatic, see [CA certificate of the proxy](#ca-certificate-of-the-proxy)) or `user` (manual import in the user store, as in the PARROT2025_mitmproxy campaign). It is read when the container starts, so changing it needs no rebuild.
 
 ```bash
 ANDROID_SDK_LOCAL_PATH=./commandlinetools-linux-latest.zip MITMPROXY_LOCAL_PATH=./mitmproxy-11.0.2-linux-x86_64.tar.gz ENABLE_MITM=yes docker-compose up --build
+```
+
+The emulator window is shown on the X display of the host, and the emulator runs as root inside the container. Allow it once per login session before starting the container, otherwise the emulator aborts with `Authorization required, but no authorization protocol specified`:
+```bash
+xhost +SI:localuser:root
 ```
 
 ## Traffic capture
@@ -48,11 +54,17 @@ Then, you can run the script `installation_and_traffic_capture.sh` to start capt
 Input parameters of the script:  
 * The name of the APP that you are going to execute during thie traffic capture. It will be used to name the PCAP file. 
 * optional -> to install the app: -p [The path to the APK you want to install]
+* optional -> to download and install the app from Google Play: -g (the name of the APP must be its package name, see [Installing apps from Google Play](#installing-apps-from-google-play))
+* optional -> path to the Google Play credentials file: -c [path] (default: `scripts/googleplay.conf`)
 * optional -> to uninstall the app: -u 
 
 Run the script as (install the app and capture traffic):
 ```bash
 ./installation_and_traffic_capture.sh theapp.com -p "/your/path/theapp.com.apk"
+```
+Or as (download the app from Google Play, install it and capture traffic):
+```bash
+./installation_and_traffic_capture.sh com.whatsapp -g
 ```
 Or as (only capture traffic): 
 ```bash
@@ -64,12 +76,73 @@ Or as (capture traffic and uninstall the app):
 ```
 
 
-This script will also guide you along the execution: first, it will wait the emulator to fully boot then, it will install the app if you enter the optional parameter and it will remind you to install the mitmproxy certificate and to configure the Private DNS to the Google Public DNS server (8.8.8.8). The script will wait your confirmation to start capturing the traffic. 
+This script will also guide you along the execution: first, it will wait the emulator to fully boot then, it will install the app if you enter the optional parameter. With `ENABLE_MITM=yes` it checks that the mitmproxy CA is in the system trust store of the AVD and installs it again if it is missing (with `MITM_CA_STORE=user` it reminds you to import it by hand). The script will wait your confirmation to start capturing the traffic. 
 
-### Installation of the CA certificate of the proxy:
-* In the AVD, go to Settings/More security & privacy/Encryption & credentials/Install a certificate/CA certificate >
+### Installing apps from Google Play
 
-* And select the `ca.pem` file. CA Certificate installed! 
+The container includes [apkeep](https://github.com/EFForg/apkeep), which downloads apps directly from Google Play (version set with the `APKEEP_VERSION` build argument, default `1.1.0`). The credentials are read from the `scripts/googleplay.conf` file on the host. It is copied into the container only for the download and removed right after.
+
+1. Create the credentials file from the template. It is git-ignored, so never commit it. Using a dedicated Google account is recommended.
+   ```bash
+   cp scripts/googleplay.conf.example scripts/googleplay.conf
+   chmod 600 scripts/googleplay.conf
+   ```
+2. Get an AAS token (only needed once):
+   * Open the Google [embedded setup page](https://accounts.google.com/EmbeddedSetup), open the browser developer tools on the `Network` tab and log in (accept the terms if asked).
+   * Select the last request to `accounts.google.com`, open its `Cookies` tab and copy the value of the `oauth_token` cookie (it starts with `oauth2_4/`).
+   * Exchange it for an AAS token (the OAuth token can be used only once). With the container running:
+     ```bash
+     docker exec -it traffic_capture apkeep -e 'someone@gmail.com' --oauth-token 'oauth2_4/...'
+     ```
+3. Fill in `email` and `aas_token` in `scripts/googleplay.conf`. Optionally, set `device` (the device profile presented to Google Play, default `px_9a`), `locale` and `accept_tos = yes` (accepts the Google Play Terms of Service on first login).
+4. Run the script with `-g` and the **package name** of the app (the `id=` value in its Play Store URL, e.g. `https://play.google.com/store/apps/details?id=com.whatsapp`):
+   ```bash
+   ./installation_and_traffic_capture.sh com.whatsapp -g
+   ```
+
+Split APKs are downloaded when available and installed with `adb install-multiple`. A copy of the installed APK(s) is saved in `./APKs/<package name>/`, so you know exactly which version was captured. The download happens before the traffic capture starts, so it is not included in the PCAP.
+
+Notes:
+* Google Play only serves free apps, and region-locked apps must be available in your account's region.
+* Google Play serves the latest version only. Specific versions cannot be downloaded.
+* Most apps on Google Play ship ARM code. The x86_64 emulator image (API 30+) runs it through built-in ARM translation, which works for most apps but not all.
+
+### Batch capture from Google Play
+
+`scripts/batch_capture_googleplay.sh` captures one trace per app for a list of apps. It runs `installation_and_traffic_capture.sh <app> -g -u` for each app: download from Google Play, install, capture, uninstall. Then it moves on to the next app.
+
+```bash
+./scripts/batch_capture_googleplay.sh [apps list] [output dir] [googleplay.conf]
+# defaults: scripts/apps_to_install.txt ./PARROT2026_without-mitmproxy (or ./PARROT2026_mitmproxy with ENABLE_MITM=yes) scripts/googleplay.conf
+```
+
+* `scripts/apps_to_install.txt` lists the 80 apps of the PARROT2025_mitmproxy dataset, one package name per line (`#` starts a comment).
+* It works with or without mitmproxy, following the `ENABLE_MITM` mode of the running container. The default output directory is `./PARROT2026_without-mitmproxy` without mitmproxy and `./PARROT2026_mitmproxy` with mitmproxy (then the key log and the mitmproxy log are stored next to each PCAP). The mode is recorded in `<output dir>/capture_mode.txt`, and the script refuses to add traces of one mode to a directory captured in the other.
+* You still interact with each app: press a key to start the capture, use the app, and press a key to stop.
+* Apps that already have a trace in the output directory are skipped, so you can stop the batch (Ctrl+C) and run it again later to continue.
+* Apps that fail (e.g. not available on Google Play any more) are listed in `<output dir>/failed_apps.txt`. Pass that file as the apps list to retry them.
+
+### CA certificate of the proxy
+
+With `ENABLE_MITM=yes` and `MITM_CA_STORE=system` (default), the CA certificate of mitmproxy is installed **automatically in the system trust store** of the AVD. No step in the Android Settings is needed. `start.sh` runs [`scripts/install_system_ca.sh`](scripts/install_system_ca.sh) after the boot, and `installation_and_traffic_capture.sh` runs it again before every capture (it does nothing if the CA is already there).
+
+Why the system store: since Android 7 (API 24), apps do not trust CAs from the *user* store unless their [network security config](https://developer.android.com/privacy-and-security/security-config) says so. A CA imported through the Settings ends in the user store, so most apps reject it whether or not they pin their certificates. With the CA in the system store, the apps that still reject it pin their certificates, use their own trust store, or send their traffic outside the proxy (QUIC).
+
+How it works (no Magisk needed, the `google_apis` images allow `adb root`):
+1. The current system CAs and the mitmproxy CA (named `<subject_hash_old>.0`) are copied into a tmpfs mounted over `/system/etc/security/cacerts`. The system image is not modified: no `-writable-system`, no `disable-verity`, no reboot.
+2. On Android 14+ (API 34+) the CAs are read from the Conscrypt APEX (`/apex/com.android.conscrypt/cacerts`). The script also bind-mounts the tmpfs over that directory in the mount namespace of the `zygote` processes (new apps inherit it) and of every app that is already running ([method described by HTTP Toolkit](https://httptoolkit.com/blog/android-14-install-system-ca-certificate/)).
+
+The mount lives in RAM, so it disappears when the emulator reboots. The scripts install it again. To check it by hand:
+```bash
+docker exec traffic_capture /install_system_ca.sh --check
+```
+In the AVD, the certificate appears under Settings > Security & privacy > More security & privacy > Encryption & credentials > Trusted credentials > **System** (as `mitmproxy`).
+
+Tested on API 35 (Android 15): after the installation, mitmproxy decrypts the HTTPS traffic of Google Play services and of Wikipedia, which only trust the system store.
+
+**User store (manual, as in the PARROT2025_mitmproxy campaign).** Start the container with `MITM_CA_STORE=user`. The certificate is copied to `/sdcard/Download/mitmproxy-ca-cert.pem`. In the AVD, go to Settings > Security & privacy > More security & privacy > Encryption & credentials > Install a certificate > CA certificate, and select that file. Use this mode only to reproduce the original campaign or to compare both stores.
+
+**mitmproxy log.** For every capture, the event log of mitmproxy is saved as `mitmproxy_[app]_[date]_[duration].log` next to the PCAP. Lines such as `Client TLS handshake failed. The client does not trust the proxy's certificate for <host>` list the hosts whose connections the app rejected.
 
 ### Start capturing 
 
@@ -91,11 +164,43 @@ The SSLKEYLOGFILE and the traffic capture file in PCAP format are extracted into
 
 The traffic capture file and the SSLKEYLOG file will be saved in the final store folder `./PCAPs`.
 * The traffic capture in PCAP format and the file it will be named as: `name.app_"%Year-%month-%day_%Hour%Minutes"_[duration of the capture in seconds].pcap`.
+* The app information, named `name.app_"%Year-%month-%day_%Hour%Minutes"_[duration]_app-info.txt`: package name, source (`google-play`, `local-apk` or `already-installed`), `versionCode` and `versionName` of the installed app (read with `dumpsys package` before the capture starts), capture start and duration in seconds.
 * The SSLKEYLOG in txt format and the file will be named as: `sslkeylog_name.app_"%Year-%month-%day_%Hour%Minutes"_[duration of the capture in seconds].txt`.
+* The mitmproxy event log (only with `ENABLE_MITM=yes`): `mitmproxy_name.app_"%Year-%month-%day_%Hour%Minutes"_[duration of the capture in seconds].log`.
+
+To open a capture decrypted in Wireshark: Edit > Preferences > Protocols > TLS > (Pre)-Master-Secret log filename = the SSLKEYLOG file. Or with tshark:
+```bash
+tshark -r app_date_duration.pcap -o tls.keylog_file:sslkeylog_app_date_duration.txt -Y http2
+```
+
+## Datasets
+
+Datasets captured with PARROT. The description of each one (apps, captures per app, app behavior, versions and hashes of the APKs) is in [`dataset_description/`](dataset_description/):
+
+| Dataset | PARROT version | Apps | Captures per app | DOI | Description |
+|---|---|---|---|---|---|
+| PARROT2025_mitmproxy | v1.0 (CA in the user store) | 80 | 4 | [10.5281/zenodo.16368932](https://doi.org/10.5281/zenodo.16368932) | [PARROT2025_mitmproxy.md](dataset_description/PARROT2025_mitmproxy.md) |
+| PARROT2026_mitmproxy | v1.1 (CA in the system store) | 53 | 1 | [10.5281/zenodo.25094176](https://doi.org/10.5281/zenodo.25094176) | [PARROT2026_mitmproxy.md](dataset_description/PARROT2026_mitmproxy.md) |
+
+## Idle state captures
+
+Each capture is labeled with one app: during the capture we interact actively with that app only. However, the PCAP records all the traffic generated by the emulator, so it also contains some background traffic of the Android system that does not come from the labeled app.
+
+To characterize this background traffic, we captured the traffic of the emulator in idle state, with no app being used. The captures are in [`idle_state_captures/`](idle_state_captures/):
+
+In five minutes, the emulator exchanged 0, 64 and 216 packets with the Internet, all of them with Google services or DNS servers, depending on whether it had just started and performed connectivity checks.
+
+| Capture | Duration (s) | Packets exchanged with the Internet, first 5 min | Packets exchanged with the Internet, whole capture |
+|---|---|---|---|
+| `idle_2026-12-10-1556_349.pcap` | 349 | 0 | 0 |
+| `idle3_2026-12-10-2313_816.pcap` | 816 | 64 | 157 |
+| `idle2_2026-12-10-2247_1226.pcap` | 1226 | 216 | 456 |
+
+* All the traffic exchanged with the Internet belongs to Google services: `connectivitycheck.gstatic.com`, `www.google.com`, `android.googleapis.com`, `voilatile-pa.googleapis.com`, DNS over HTTPS to `dns.google`, and the DNS queries to resolve them.
 
 ## Comments
 
-This works out of the box in Windows 11 with WSL2 and Ubuntu 22.04.
+This works out of the box in Windows 11 with WSL2 and Ubuntu 22.04. PARROT is not supported on macOS yet.
 
 ## Acknowledgements
 

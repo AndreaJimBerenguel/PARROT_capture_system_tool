@@ -2,5 +2,26 @@
 *.apk
 *.ini
 sslkeylog_*.txt
-commandlinetools-linux-latest.zip
-mitmproxy-11.0.2-linux-x86_64.tar.gz
+commandlinetools-linux-*.zip
+mitmproxy-*-linux-x86_64.tar.gz
+# Google Play credentials (never commit)
+googleplay.conf
+# APKs downloaded from Google Play
+APKs/
+APK/
+# Idle state captures are part of the repository
+!idle_state_captures/*.pcap
+# Capture output (the folder is kept, its contents are not)
+output/*
+!output/.gitkeep
+# Datasets and captures (published in Zenodo, not in the repository)
+PCAPs/
+PARROT20*/
+PARROT20*.zip
+idle_capture/
+chess_with_mitmproxy/
+reddit_withoutmitmproxy/
+# Analysis scripts and results (not published)
+scripts/analysis/
+analysis_decryption_2026/
+__pycache__/
